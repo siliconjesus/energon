@@ -4,8 +4,18 @@
 //	energon-hub -listen :8090 -data /var/lib/energon
 //	energon-hub -data /var/lib/energon worker add perceptor   # prints the worker's token
 //
-// Environment: ENERGON_UI_PASSWORD (web UI login; unset = no login),
-// ENERGON_SECRET (keeps UI sessions across restarts).
+// Environment:
+//
+//	ENERGON_OIDC_ISSUER         single sign-on provider, e.g. https://sso.example/realms/lab (Keycloak)
+//	ENERGON_OIDC_CLIENT_ID      default "energon"
+//	ENERGON_OIDC_CLIENT_SECRET
+//	ENERGON_URL                 the hub's public URL (for the OIDC redirect), e.g. https://energon.example
+//	ENERGON_USER_GROUP          default "energon-users": may submit jobs
+//	ENERGON_ADMIN_GROUP         default "energon-admins": may also manage workers and any job
+//	ENERGON_UI_PASSWORD         break-glass admin password (with OIDC), or the only login (without)
+//	ENERGON_SECRET              signs session cookies; set it so sessions survive restarts
+//
+// With neither OIDC nor a password the UI is open to anyone who can reach it.
 package main
 
 import (
@@ -52,12 +62,16 @@ func main() {
 	}
 
 	pw := os.Getenv("ENERGON_UI_PASSWORD")
-	if pw == "" {
-		log.Print("WARNING: ENERGON_UI_PASSWORD is not set; the web UI has no login")
+	oc, err := oidcFromEnv()
+	if err != nil {
+		log.Fatal(err)
+	}
+	if pw == "" && oc == nil {
+		log.Print("WARNING: neither ENERGON_OIDC_ISSUER nor ENERGON_UI_PASSWORD is set; the web UI has no login")
 	}
 	srv, err := hub.New(hub.Config{
 		DataDir: *data, LeaseTTL: *leaseTTL, OfflineAfter: 45 * time.Second,
-		MaxOutputMB: *maxOut, MaxLogMB: *maxLog, UIPassword: pw, DownloadsDir: *downloads,
+		MaxOutputMB: *maxOut, MaxLogMB: *maxLog, UIPassword: pw, OIDC: oc, DownloadsDir: *downloads,
 		LLMImage: *llmImage, ImageGenImage: *imgImage,
 	}, store)
 	if err != nil {
@@ -67,6 +81,32 @@ func main() {
 	log.Printf("energon-hub %s listening on %s, data in %s", version, *listen, *data)
 	hs := &http.Server{Addr: *listen, Handler: srv.Handler(), ReadHeaderTimeout: 10 * time.Second}
 	log.Fatal(hs.ListenAndServe())
+}
+
+func envOr(k, def string) string {
+	if v := os.Getenv(k); v != "" {
+		return v
+	}
+	return def
+}
+
+func oidcFromEnv() (*hub.OIDCConfig, error) {
+	iss := os.Getenv("ENERGON_OIDC_ISSUER")
+	if iss == "" {
+		return nil, nil
+	}
+	c := &hub.OIDCConfig{
+		Issuer: iss, ClientID: envOr("ENERGON_OIDC_CLIENT_ID", "energon"), ClientSecret: os.Getenv("ENERGON_OIDC_CLIENT_SECRET"),
+		BaseURL: os.Getenv("ENERGON_URL"), UserGroup: envOr("ENERGON_USER_GROUP", "energon-users"),
+		AdminGroup: envOr("ENERGON_ADMIN_GROUP", "energon-admins"), GroupsClaim: envOr("ENERGON_OIDC_GROUPS_CLAIM", "groups"),
+	}
+	if c.BaseURL == "" || c.ClientSecret == "" {
+		return nil, fmt.Errorf("ENERGON_OIDC_ISSUER needs ENERGON_URL and ENERGON_OIDC_CLIENT_SECRET too")
+	}
+	if os.Getenv("ENERGON_SECRET") == "" {
+		log.Print("note: ENERGON_SECRET is not set; everyone must sign in again after a hub restart")
+	}
+	return c, nil
 }
 
 func command(store *hub.Store, args []string) int {

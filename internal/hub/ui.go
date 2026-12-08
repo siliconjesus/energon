@@ -163,7 +163,7 @@ func (s *Server) uiIndex(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	s.ui.render(w, "index", d)
+	s.render(w, r, "index", d)
 }
 
 func (s *Server) uiWorkersFragment(w http.ResponseWriter, r *http.Request) {
@@ -172,7 +172,7 @@ func (s *Server) uiWorkersFragment(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	s.ui.render(w, "workers-cards", d)
+	s.render(w, r, "workers-cards", d)
 }
 
 func (s *Server) uiJobsFragment(w http.ResponseWriter, r *http.Request) {
@@ -181,7 +181,7 @@ func (s *Server) uiJobsFragment(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	s.ui.render(w, "jobs-table", d)
+	s.render(w, r, "jobs-table", d)
 }
 
 func (s *Server) uiNewJob(w http.ResponseWriter, r *http.Request) {
@@ -190,7 +190,7 @@ func (s *Server) uiNewJob(w http.ResponseWriter, r *http.Request) {
 	if kind == "" {
 		kind = "llm"
 	}
-	s.ui.render(w, "new", map[string]any{"Title": "New job", "Tab": "new", "Kinds": kinds, "Kind": kind, "Workers": ws,
+	s.render(w, r, "new", map[string]any{"Title": "New job", "Tab": "new", "Kinds": kinds, "Kind": kind, "Workers": ws,
 		"LLMImage": s.cfg.LLMImage, "ImageGenImage": s.cfg.ImageGenImage})
 }
 
@@ -205,6 +205,7 @@ func (s *Server) uiCreateJob(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
+	j.Owner = me(r).User
 	id, err := s.store.CreateJob(j)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -318,8 +319,9 @@ func (s *Server) outputs(id int64) []outFile {
 	return out
 }
 
-func (s *Server) jobData(j Job) map[string]any {
-	return map[string]any{"Title": fmt.Sprintf("Job %d", j.ID), "Tab": "queue", "Job": j, "Outputs": s.outputs(j.ID)}
+func (s *Server) jobData(r *http.Request, j Job) map[string]any {
+	return map[string]any{"Title": fmt.Sprintf("Job %d", j.ID), "Tab": "queue", "Job": j, "Outputs": s.outputs(j.ID),
+		"CanManage": canManage(me(r), j)}
 }
 
 func (s *Server) uiJob(w http.ResponseWriter, r *http.Request) {
@@ -327,7 +329,7 @@ func (s *Server) uiJob(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	s.ui.render(w, "job", s.jobData(j))
+	s.render(w, r, "job", s.jobData(r, j))
 }
 
 func (s *Server) uiJobFragment(w http.ResponseWriter, r *http.Request) {
@@ -335,7 +337,7 @@ func (s *Server) uiJobFragment(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	s.ui.render(w, "job-body", s.jobData(j))
+	s.render(w, r, "job-body", s.jobData(r, j))
 }
 
 // uiJobLog returns the last 256 KiB of the log.
@@ -398,11 +400,15 @@ func (s *Server) uiCancel(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if !canManage(me(r), j) {
+		http.Error(w, "only "+j.Owner+" or an admin can cancel this job", http.StatusForbidden)
+		return
+	}
 	if err := s.store.Cancel(j.ID); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	s.appendLog(j.ID, "\n=== canceled from the UI ===\n")
+	s.appendLog(j.ID, "\n=== canceled by "+me(r).User+" ===\n")
 	http.Redirect(w, r, fmt.Sprintf("/jobs/%d", j.ID), http.StatusSeeOther)
 }
 
@@ -412,7 +418,7 @@ func (s *Server) uiClone(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	n := &Job{Name: j.Name, Kind: j.Kind, Spec: j.Spec, Params: j.Params, Priority: j.Priority}
+	n := &Job{Name: j.Name, Kind: j.Kind, Spec: j.Spec, Params: j.Params, Priority: j.Priority, Owner: me(r).User}
 	id, err := s.store.CreateJob(n)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -439,6 +445,10 @@ func (s *Server) uiDelete(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if !canManage(me(r), j) {
+		http.Error(w, "only "+j.Owner+" or an admin can delete this job", http.StatusForbidden)
+		return
+	}
 	if !api.Final(j.Status) {
 		http.Error(w, "cancel the job first", http.StatusConflict)
 		return
@@ -457,7 +467,7 @@ func (s *Server) uiWorkers(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	s.ui.render(w, "workers", map[string]any{"Title": "Workers", "Tab": "workers", "Workers": ws})
+	s.render(w, r, "workers", map[string]any{"Title": "Workers", "Tab": "workers", "Workers": ws})
 }
 
 func (s *Server) uiAddWorker(w http.ResponseWriter, r *http.Request) {
@@ -478,7 +488,7 @@ func (s *Server) uiAddWorker(w http.ResponseWriter, r *http.Request) {
 		scheme = "https"
 	}
 	ws, _ := s.workerViews()
-	s.ui.render(w, "workers", map[string]any{"Title": "Workers", "Tab": "workers", "Workers": ws,
+	s.render(w, r, "workers", map[string]any{"Title": "Workers", "Tab": "workers", "Workers": ws,
 		"NewName": name, "NewToken": tok, "HubURL": scheme + "://" + r.Host})
 }
 

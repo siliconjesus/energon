@@ -13,7 +13,7 @@
 {{template "foot" .}}{{end}}
 
 {{define "workers-cards"}}
-{{if not .Workers}}<div class="empty">No workers yet. <a href="/workers">Add one</a>, then start <span class="mono">energon-worker</span> on a GPU machine.</div>
+{{if not .Workers}}<div class="empty">No workers yet. An admin adds one on the <a href="/workers">Workers</a> page, then start <span class="mono">energon-worker</span> on a GPU machine.</div>
 {{else}}<div class="cards">
 {{range .Workers}}<div class="card {{.State}}">
 <div class="card-head">{{.Name}} <span class="right">{{template "status" .State}}</span></div>
@@ -32,12 +32,13 @@
 {{define "jobs-table"}}
 {{if not .Jobs}}<div class="empty">The queue is empty. <a href="/jobs/new">Submit a job</a>.</div>
 {{else}}<div class="panel" style="padding:0"><table>
-<thead><tr><th>#</th><th>Job</th><th>Status</th><th>Worker</th><th>Run time</th><th>Created</th></tr></thead>
+<thead><tr><th>#</th><th>Job</th><th>Status</th><th>By</th><th>Worker</th><th>Run time</th><th>Created</th></tr></thead>
 <tbody>
 {{range .Jobs}}<tr>
 <td><a href="/jobs/{{.ID}}">{{.ID}}</a></td>
 <td class="name"><a href="/jobs/{{.ID}}" title="{{.Name}}">{{.Name}}</a> <span class="muted small">{{.Kind}}</span></td>
 <td>{{template "status" .Status}}{{if .Preemptions}} <span class="muted small" title="handed back to a user">⏸{{.Preemptions}}</span>{{end}}</td>
+<td class="small">{{.Owner}}</td>
 <td>{{.WorkerName}}</td>
 <td class="small">{{elapsed .}}</td>
 <td class="small muted">{{ago .Created}}</td>

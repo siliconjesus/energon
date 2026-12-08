@@ -3,7 +3,7 @@
 package hub
 
 import (
-	"crypto/subtle"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -28,7 +29,8 @@ type Config struct {
 	OfflineAfter  time.Duration // a worker counts as offline after this long without a heartbeat
 	MaxOutputMB   int64         // largest result upload
 	MaxLogMB      int64         // log size per job before further output is dropped
-	UIPassword    string        // "" = no login (LAN only!)
+	UIPassword    string        // break-glass shared password ("" = none)
+	OIDC          *OIDCConfig   // nil = no single sign-on
 	DownloadsDir  string        // optional: files served at /downloads/ (worker binaries)
 	LLMImage      string        // image for the LLM preset
 	ImageGenImage string        // image for the image-generation preset
@@ -49,7 +51,7 @@ func New(cfg Config, store *Store) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Server{cfg: cfg, store: store, ui: ui, auth: newUIAuth(cfg.UIPassword), wake: make(chan struct{})}
+	s := &Server{cfg: cfg, store: store, ui: ui, auth: newUIAuth(cfg.UIPassword, cfg.OIDC), wake: make(chan struct{})}
 	return s, os.MkdirAll(filepath.Join(cfg.DataDir, "jobs"), 0o750)
 }
 
@@ -108,6 +110,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /login", s.loginPage)
 	mux.HandleFunc("POST /login", s.loginPost)
 	mux.HandleFunc("POST /logout", s.logout)
+	mux.HandleFunc("GET /auth/start", s.authStart)
+	mux.HandleFunc("GET /auth/callback", s.authCallback)
 	mux.HandleFunc("GET /{$}", s.page(s.uiIndex))
 	mux.HandleFunc("GET /fragments/workers", s.page(s.uiWorkersFragment))
 	mux.HandleFunc("GET /fragments/jobs", s.page(s.uiJobsFragment))
@@ -121,9 +125,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /jobs/{id}/clone", s.page(s.uiClone))
 	mux.HandleFunc("POST /jobs/{id}/delete", s.page(s.uiDelete))
 	mux.HandleFunc("GET /workers", s.page(s.uiWorkers))
-	mux.HandleFunc("POST /workers", s.page(s.uiAddWorker))
-	mux.HandleFunc("POST /workers/{id}/drain", s.page(s.uiDrain))
-	mux.HandleFunc("POST /workers/{id}/delete", s.page(s.uiDeleteWorker))
+	mux.HandleFunc("POST /workers", s.admin(s.uiAddWorker))
+	mux.HandleFunc("POST /workers/{id}/drain", s.admin(s.uiDrain))
+	mux.HandleFunc("POST /workers/{id}/delete", s.admin(s.uiDeleteWorker))
 	if s.cfg.DownloadsDir != "" {
 		mux.Handle("GET /downloads/", http.StripPrefix("/downloads/", http.FileServer(http.Dir(s.cfg.DownloadsDir))))
 	}
@@ -366,23 +370,60 @@ func (s *Server) apiEvent(w http.ResponseWriter, r *http.Request, wk Worker) {
 
 // --- UI auth --------------------------------------------------------------
 
+type ctxKey struct{}
+
+// me returns the person using the UI (set by page).
+func me(r *http.Request) Session {
+	s, _ := r.Context().Value(ctxKey{}).(Session)
+	return s
+}
+
+// page requires a UI session and puts it in the request context.
 func (s *Server) page(h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if !s.auth.ok(r) {
+		sess, ok := s.auth.session(r)
+		if !ok {
+			to := "/login?next=" + url.QueryEscape(r.URL.RequestURI())
 			if r.Header.Get("HX-Request") == "true" {
 				w.Header().Set("HX-Redirect", "/login")
 				w.WriteHeader(http.StatusUnauthorized)
 				return
 			}
-			http.Redirect(w, r, "/login", http.StatusSeeOther)
+			http.Redirect(w, r, to, http.StatusSeeOther)
 			return
 		}
 		if r.Method == http.MethodPost && !sameOrigin(r) {
 			http.Error(w, "cross-origin request refused", http.StatusForbidden)
 			return
 		}
-		h(w, r)
+		h(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, sess)))
 	}
+}
+
+// admin is page for admins only.
+func (s *Server) admin(h http.HandlerFunc) http.HandlerFunc {
+	return s.page(func(w http.ResponseWriter, r *http.Request) {
+		if !me(r).Admin {
+			http.Error(w, "only energon admins can do that", http.StatusForbidden)
+			return
+		}
+		h(w, r)
+	})
+}
+
+// canManage: admins manage every job, people their own.
+func canManage(sess Session, j Job) bool {
+	return sess.Admin || (sess.User != "" && sess.User == j.Owner)
+}
+
+// render adds the session to the template data.
+func (s *Server) render(w http.ResponseWriter, r *http.Request, name string, data map[string]any) {
+	if sess, ok := r.Context().Value(ctxKey{}).(Session); ok {
+		data["Me"] = sess
+	}
+	data["OIDC"] = s.auth.oidc != nil
+	data["PasswordLogin"] = s.auth.password != ""
+	s.ui.render(w, name, data)
 }
 
 // sameOrigin is a CSRF check for form posts: browsers always send Origin on
@@ -394,23 +435,4 @@ func sameOrigin(r *http.Request) bool {
 	}
 	o = strings.TrimPrefix(strings.TrimPrefix(o, "http://"), "https://")
 	return o == r.Host
-}
-
-func (s *Server) loginPage(w http.ResponseWriter, r *http.Request) {
-	s.ui.render(w, "login", map[string]any{"Title": "Log in", "Error": r.URL.Query().Has("bad")})
-}
-
-func (s *Server) loginPost(w http.ResponseWriter, r *http.Request) {
-	if s.auth.password == "" || subtle.ConstantTimeCompare([]byte(r.FormValue("password")), []byte(s.auth.password)) == 1 {
-		s.auth.setCookie(w, r)
-		http.Redirect(w, r, "/", http.StatusSeeOther)
-		return
-	}
-	time.Sleep(time.Second)
-	http.Redirect(w, r, "/login?bad", http.StatusSeeOther)
-}
-
-func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
-	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: "", Path: "/", MaxAge: -1})
-	http.Redirect(w, r, "/login", http.StatusSeeOther)
 }

@@ -80,11 +80,40 @@ It runs as a hidden logon task in that user's session. On a shared family PC,
 install it for the account that is signed in most; other accounts signing in
 make the machine busy.
 
+## Sign-in (Keycloak / OpenID Connect)
+
+The hub signs people in through an OpenID Connect provider: Red Hat build of
+Keycloak, federated to IdM, so everyone uses their lab account.
+
+| IdM / Keycloak group | Can |
+|---|---|
+| `energon-users` | submit jobs; cancel, rerun and delete their own |
+| `energon-admins` | also manage workers (add, drain, new token, remove) and any job |
+| neither | nothing: sign-in is refused |
+
+Hub settings (environment): `ENERGON_OIDC_ISSUER` (e.g.
+`https://sso.example/realms/lab`), `ENERGON_OIDC_CLIENT_ID` (default `energon`),
+`ENERGON_OIDC_CLIENT_SECRET`, `ENERGON_URL` (the hub's own URL),
+`ENERGON_SECRET` (signs session cookies), and optionally
+`ENERGON_USER_GROUP` / `ENERGON_ADMIN_GROUP` / `ENERGON_OIDC_GROUPS_CLAIM`.
+`ENERGON_UI_PASSWORD` stays as a break-glass admin login (tucked under
+"Emergency admin password" when SSO is on). With neither set, the UI has no login.
+
+Keycloak client `energon`: confidential, standard flow only, PKCE S256, redirect
+URI `<ENERGON_URL>/auth/callback`, post-logout redirect URI `<ENERGON_URL>/login`,
+and a *Group Membership* mapper with claim name `groups` in the ID token (full
+path on or off both work). `test/oidc/lab-realm.json` is a working example.
+
+If Keycloak's certificate comes from the IdM CA, the hub must trust that CA: in
+the container, mount `/etc/ipa/ca.crt` and set `SSL_CERT_FILE` to it.
+
 ## Security notes
 
 - Jobs run arbitrary containers on household machines: only trusted people
-  should reach the UI. Set a UI password; keep the hub on the LAN (or behind
-  OpenShift OAuth later).
+  should reach the UI. Use single sign-on (above); keep the hub on the LAN.
+- Logins use the authorization-code flow with PKCE, state and nonce; sessions are
+  HMAC-signed cookies (HttpOnly, SameSite=Lax, Secure over HTTPS); form posts
+  from other sites are refused.
 - Worker tokens are stored hashed; a token only lets a worker lease jobs and
   report on jobs it holds.
 - Job results are served with `Content-Security-Policy: sandbox`, so an HTML
@@ -96,5 +125,7 @@ make the machine busy.
 ## Testing
 
 `go test ./...` covers leasing and requeueing, stale attempts, tar safety,
-config parsing and the parsers. `test/windows-vm/` builds a Windows 11 VM on
+config parsing, the parsers, and session cookies and group mapping.
+`test/oidc/run.sh` runs the whole sign-in flow against a throwaway Keycloak
+(users, admins, refused users, forged state, cross-site posts, logout). `test/windows-vm/` builds a Windows 11 VM on
 the Linux host for testing the Windows worker without a GPU.

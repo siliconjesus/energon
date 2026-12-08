@@ -15,7 +15,8 @@
 <a href="/jobs/new"{{if eq .Tab "new"}} class="active"{{end}}>New job</a>
 <a href="/workers"{{if eq .Tab "workers"}} class="active"{{end}}>Workers</a>
 </nav>
-<form method="post" action="/logout" class="inline right"><button class="small">Log out</button></form>
+{{with .Me}}<span class="right small muted">{{.Name}}{{if .Admin}} · admin{{end}}</span>
+{{if ne .Via "open"}}<form method="post" action="/logout" class="inline"><button class="small">Log out</button></form>{{end}}{{end}}
 </header>
 <main>
 {{end}}

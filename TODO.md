@@ -9,7 +9,13 @@ Status keys: `[ ]` to do, `[~]` in progress, `[!]` blocked, `[?]` idea (not comm
 - [x] Worker (Windows): GetLastInputInfo, full-screen detection, other user at the console; Docker Desktop; logon-task installer (untested)
 - [x] Tested on perceptor: CPU job with inputs and nested outputs; pause, resume and grace requeue; LLM job on the RTX 5060 Ti (CUDA JIT cache in /cache: 34 s → 1.4 s)
 
+- [x] Single sign-on (OIDC, Keycloak): energon-users / energon-admins, job owners, admin-only worker controls, break-glass password; tested with test/oidc/run.sh (2026-12-08)
+
 ## Next
+- [ ] Keycloak (RHBK) in the lab, federated to IdM (homelab-infra; before AAP); then point the hub at it
+  - [ ] Family IdM accounts: homelab-infra idm-users.yml from inventory/idm-users.csv
+  - [ ] Check whether Keycloak can change an expired IdM password at first login (else users set it in the IdM web UI first)
+  - [ ] HTTPS for the hub (IdM certificate) so session cookies are Secure
 - [!] Windows test VM on perceptor (`test/windows-vm/`): blocked on a Windows 11 ISO in ~/Downloads
   - [ ] Open TCP 8090 from the libvirt zone to the host hub (runtime firewalld rule, needs sudo)
   - [ ] Docker Desktop in the VM (nested virtualization for WSL 2); install with install-worker.ps1; test idle, full-screen, lock screen, fast user switching, hold/release with a CPU job

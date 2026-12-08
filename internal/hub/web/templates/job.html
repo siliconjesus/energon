@@ -11,17 +11,18 @@
 <pre class="small">{{json .Job.Spec}}</pre>
 {{template "foot" .}}{{end}}
 
-{{define "job-body"}}{{with .Job}}
+{{define "job-body"}}{{$can := .CanManage}}{{with .Job}}
 {{if active .Status}}<span id="job-active" hidden></span>{{else if eq .Status "queued"}}<span id="job-active" hidden></span>{{end}}
 <h1>#{{.ID}} {{.Name}} {{template "status" .Status}}</h1>
 <div class="actions">
-{{if not (final .Status)}}<form method="post" action="/jobs/{{.ID}}/cancel" class="inline"><button class="danger">Cancel</button></form>{{end}}
+{{if and $can (not (final .Status))}}<form method="post" action="/jobs/{{.ID}}/cancel" class="inline"><button class="danger">Cancel</button></form>{{end}}
 <form method="post" action="/jobs/{{.ID}}/clone" class="inline"><button>Run again</button></form>
-{{if final .Status}}<form method="post" action="/jobs/{{.ID}}/delete" class="inline" onsubmit="return confirm('Delete job {{.ID}} and its results?')"><button class="danger">Delete</button></form>{{end}}
+{{if and $can (final .Status)}}<form method="post" action="/jobs/{{.ID}}/delete" class="inline" onsubmit="return confirm('Delete job {{.ID}} and its results?')"><button class="danger">Delete</button></form>{{end}}
 </div>
 <div class="panel"><table class="facts">
 {{if .Message}}<tr><th>Message</th><td>{{.Message}}</td></tr>{{end}}
 <tr><th>Kind</th><td>{{.Kind}}</td></tr>
+{{if .Owner}}<tr><th>Submitted by</th><td>{{.Owner}}</td></tr>{{end}}
 {{range $k, $v := .Params}}{{if ne $k "prompt"}}<tr><th>{{$k}}</th><td class="mono">{{$v}}</td></tr>{{end}}{{end}}
 {{with .Params.prompt}}<tr><th>Prompt</th><td style="white-space:pre-wrap">{{.}}</td></tr>{{end}}
 <tr><th>Worker</th><td>{{if .WorkerName}}{{.WorkerName}}{{else}}<span class="muted">not yet</span>{{end}}</td></tr>

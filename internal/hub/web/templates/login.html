@@ -1,12 +1,18 @@
 {{define "login"}}<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Log in · energon</title><link rel="icon" href="/static/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/static/style.css"></head>
-<body><main style="max-width:360px;margin-top:12vh">
+<body><main style="max-width:380px;margin-top:12vh">
 <h1><img src="/static/favicon.svg" alt="" width="28"> energon</h1>
-{{if .Error}}<p class="pill s-failed">Wrong password</p>{{end}}
+{{if .Error}}<p class="panel" style="border-color:var(--bad);color:var(--bad)">{{.Error}}</p>{{end}}
+{{if .OIDC}}<div class="panel">
+<p><a class="button primary" style="display:block;text-align:center;background:var(--accent);color:#fff;border-color:var(--accent)" href="/auth/start?next={{.Next}}">Sign in with your lab account</a></p>
+<p class="small muted">Your lab (IdM) user name and password. Ask an admin if you don't have one.</p>
+</div>{{end}}
+{{if .PasswordLogin}}{{if .OIDC}}<details><summary class="small">Emergency admin password</summary>{{end}}
 <form method="post" action="/login" class="panel">
-<input type="password" name="password" placeholder="Password" autofocus autocomplete="current-password">
-<p><button class="primary" type="submit">Log in</button></p>
-</form>
+<input type="hidden" name="next" value="{{.Next}}">
+<input type="password" name="password" placeholder="Password" {{if not .OIDC}}autofocus {{end}}autocomplete="current-password">
+<p><button {{if not .OIDC}}class="primary" {{end}}type="submit">Log in</button></p>
+</form>{{if .OIDC}}</details>{{end}}{{end}}
 </main></body></html>
 {{end}}

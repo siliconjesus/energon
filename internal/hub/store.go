@@ -46,7 +46,8 @@ CREATE TABLE IF NOT EXISTS jobs (
   finished      INTEGER NOT NULL DEFAULT 0,
   exit_code     INTEGER,
   message       TEXT NOT NULL DEFAULT '',
-  inputs        INTEGER NOT NULL DEFAULT 0
+  inputs        INTEGER NOT NULL DEFAULT 0,
+  owner         TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS jobs_status ON jobs(status, priority DESC, id);
 `
@@ -94,6 +95,7 @@ type Job struct {
 	ExitCode     *int
 	Message      string
 	Inputs       bool
+	Owner        string // who submitted it ("" before logins existed)
 }
 
 func OpenStore(path string) (*Store, error) {
@@ -105,6 +107,13 @@ func OpenStore(path string) (*Store, error) {
 	if _, err := db.Exec(schema); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("schema: %w", err)
+	}
+	// Columns added after the first release.
+	for _, m := range []string{`ALTER TABLE jobs ADD COLUMN owner TEXT NOT NULL DEFAULT ''`} {
+		if _, err := db.Exec(m); err != nil && !strings.Contains(err.Error(), "duplicate column") {
+			db.Close()
+			return nil, fmt.Errorf("migrate: %w", err)
+		}
 	}
 	return &Store{db: db}, nil
 }
@@ -255,8 +264,8 @@ func (s *Store) CreateJob(j *Job) (int64, error) {
 		return 0, err
 	}
 	params, _ := json.Marshal(j.Params)
-	r, err := s.db.Exec(`INSERT INTO jobs(name, kind, spec, params, status, priority, created, inputs) VALUES(?,?,?,?,?,?,?,?)`,
-		j.Name, j.Kind, string(spec), string(params), StatusStaging, j.Priority, time.Now().Unix(), j.Inputs)
+	r, err := s.db.Exec(`INSERT INTO jobs(name, kind, spec, params, status, priority, created, inputs, owner) VALUES(?,?,?,?,?,?,?,?,?)`,
+		j.Name, j.Kind, string(spec), string(params), StatusStaging, j.Priority, time.Now().Unix(), j.Inputs, j.Owner)
 	if err != nil {
 		return 0, err
 	}
@@ -270,7 +279,7 @@ func (s *Store) Release(id int64, inputs bool) error {
 }
 
 const jobCols = `id, name, kind, spec, params, status, priority, attempt, lost, preemptions, worker_id, worker_name,
-  lease_expires, created, started, finished, exit_code, message, inputs`
+  lease_expires, created, started, finished, exit_code, message, inputs, owner`
 
 func scanJob(sc interface{ Scan(...any) error }) (Job, error) {
 	var j Job
@@ -279,7 +288,7 @@ func scanJob(sc interface{ Scan(...any) error }) (Job, error) {
 	var exit sql.NullInt64
 	var lease, created, started, finished int64
 	err := sc.Scan(&j.ID, &j.Name, &j.Kind, &spec, &params, &j.Status, &j.Priority, &j.Attempt, &j.Lost, &j.Preemptions,
-		&wid, &j.WorkerName, &lease, &created, &started, &finished, &exit, &j.Message, &j.Inputs)
+		&wid, &j.WorkerName, &lease, &created, &started, &finished, &exit, &j.Message, &j.Inputs, &j.Owner)
 	if err != nil {
 		return j, err
 	}

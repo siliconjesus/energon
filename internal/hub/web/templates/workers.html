@@ -19,16 +19,16 @@ name = {{.NewName}}</pre>
 <td class="small">{{.Info.OS}} {{.Info.Runtime}}</td>
 <td class="small mono">{{.Info.Version}}</td>
 <td class="small">{{ago .LastSeen}}</td>
-<td style="white-space:nowrap">
+<td style="white-space:nowrap">{{if $.Me.Admin}}
 <form method="post" action="/workers/{{.ID}}/drain" class="inline"><input type="hidden" name="drain" value="{{if .Drain}}0{{else}}1{{end}}"><button title="{{if .Drain}}Take new jobs again{{else}}Finish the current job, then take no more{{end}}">{{if .Drain}}Resume{{else}}Drain{{end}}</button></form>
 <form method="post" action="/workers" class="inline" onsubmit="return confirm('Give {{.Name}} a new token? The old one stops working.')"><input type="hidden" name="name" value="{{.Name}}"><input type="hidden" name="rotate" value="1"><button>New token</button></form>
 <form method="post" action="/workers/{{.ID}}/delete" class="inline" onsubmit="return confirm('Remove worker {{.Name}}? Its running job goes back in the queue.')"><button class="danger">Remove</button></form>
-</td></tr>{{end}}
+{{end}}</td></tr>{{end}}
 </tbody></table></div>{{end}}
 
-<h2>Add a worker</h2>
+{{if .Me.Admin}}<h2>Add a worker</h2>
 <form method="post" action="/workers" class="panel row" style="max-width:520px">
 <input type="text" name="name" placeholder="hostname, e.g. perceptor" required pattern="[^\s/\\]+">
 <button class="primary" type="submit" style="flex:0">Add</button>
-</form>
+</form>{{else}}<p class="small muted">Only energon admins can add or change workers.</p>{{end}}
 {{template "foot" .}}{{end}}
