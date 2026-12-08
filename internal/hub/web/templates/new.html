@@ -1,0 +1,51 @@
+{{define "new"}}{{template "head" .}}
+<h1>New job</h1>
+<nav class="kinds">{{range .Kinds}}<a href="/jobs/new?kind={{.ID}}"{{if eq .ID $.Kind}} class="active"{{end}}>{{.Label}}</a>{{end}}</nav>
+
+<form method="post" action="/jobs" enctype="multipart/form-data" class="panel">
+<input type="hidden" name="kind" value="{{.Kind}}">
+<div class="form">
+{{if eq .Kind "llm"}}
+  <label for="model">Model</label><input type="text" id="model" name="model" value="llama3.2:3b" list="models">
+  <datalist id="models"><option value="llama3.2:3b"><option value="llama3.1:8b"><option value="qwen3:8b"><option value="qwen3:14b"><option value="gemma3:12b"><option value="mistral-small3.2:24b"></datalist>
+  <div class="hint">Any <a href="https://ollama.com/library" rel="noreferrer">Ollama library</a> tag. The worker downloads it once into its cache. 16 GB of VRAM fits roughly a 14B model.</div>
+  <label for="prompt">Prompt</label><textarea id="prompt" name="prompt" required autofocus></textarea>
+  <div class="hint">Runs on <span class="mono">{{.LLMImage}}</span>. The reply appears on the job page.</div>
+{{else if eq .Kind "image"}}
+  <label for="prompt">Prompt</label><textarea id="prompt" name="prompt" required autofocus style="min-height:90px"></textarea>
+  <label for="negative">Negative prompt</label><input type="text" id="negative" name="negative" placeholder="optional">
+  <label for="model">Model</label><input type="text" id="model" name="model" placeholder="stabilityai/sdxl-turbo">
+  <div class="hint">A Hugging Face diffusers model id. Runs on <span class="mono">{{.ImageGenImage}}</span>, which must be built on each worker (see README).</div>
+  <label>Size and steps</label>
+  <div class="row">
+    <input type="number" name="width" placeholder="width 512" min="64" step="8">
+    <input type="number" name="height" placeholder="height 512" min="64" step="8">
+    <input type="number" name="steps" placeholder="steps (model default)" min="1">
+    <input type="number" name="guidance" placeholder="guidance" step="0.1" min="0">
+  </div>
+  <label>Images</label>
+  <div class="row"><input type="number" name="count" placeholder="how many: 1" min="1" max="16"><input type="number" name="seed" placeholder="seed (random)"></div>
+{{else}}
+  <label for="image">Image</label><input type="text" id="image" name="image" required placeholder="docker.io/library/python:3.13" autofocus>
+  <label for="command">Command</label><textarea id="command" name="command" style="min-height:80px" placeholder="python /in/train.py --out /out"></textarea>
+  <div class="hint">Run with <span class="mono">/bin/sh -c</span>; leave it empty to use the image's own command. Inputs are in <span class="mono">/in</span> (read-only); everything written to <span class="mono">/out</span> comes back here; <span class="mono">/cache</span> survives between jobs on the same worker.</div>
+  <label for="env">Environment</label><textarea id="env" name="env" style="min-height:60px" placeholder="KEY=value, one per line"></textarea>
+  <label for="gpu">GPU</label><div style="padding-top:6px"><label style="padding:0"><input type="checkbox" id="gpu" name="gpu" value="1" checked> needs an NVIDIA GPU</label></div>
+{{end}}
+  <label for="files">Input files</label><input type="file" id="files" name="files" multiple>
+  <label for="name">Job name</label><input type="text" id="name" name="name" placeholder="optional">
+</div>
+
+<details><summary>Scheduling</summary>
+<div class="form">
+  <label for="priority">Priority</label><input type="number" id="priority" name="priority" value="0">
+  <div class="hint">Higher runs first.</div>
+  <label for="timeout_min">Time limit (minutes)</label><input type="number" id="timeout_min" name="timeout_min" value="360" min="1">
+  <label for="min_vram_mb">Minimum VRAM (MB)</label><input type="number" id="min_vram_mb" name="min_vram_mb" placeholder="any">
+  <label for="os">Worker OS</label><select id="os" name="os"><option value="">any</option><option value="linux">linux</option><option value="windows">windows</option></select>
+  <label for="worker">Only on worker</label><select id="worker" name="worker"><option value="">any</option>{{range .Workers}}<option>{{.Name}}</option>{{end}}</select>
+</div>
+</details>
+<p><button class="primary" type="submit">Queue job</button></p>
+</form>
+{{template "foot" .}}{{end}}

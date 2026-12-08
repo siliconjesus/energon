@@ -1,0 +1,46 @@
+{{define "index"}}{{template "head" .}}
+<div class="summary">
+<span class="pill">{{.Online}} of {{len .Workers}} workers online, {{.IdleWorkers}} idle</span>
+{{range $s, $n := .Counts}}<span class="pill s-{{$s}}">{{$n}} {{$s}}</span>{{end}}
+<a class="button right" href="/jobs/new">New job</a>
+</div>
+
+<h2>Workers</h2>
+<div hx-get="/fragments/workers" hx-trigger="every 5s" hx-swap="innerHTML">{{template "workers-cards" .}}</div>
+
+<h2>Jobs</h2>
+<div hx-get="/fragments/jobs" hx-trigger="every 5s" hx-swap="innerHTML">{{template "jobs-table" .}}</div>
+{{template "foot" .}}{{end}}
+
+{{define "workers-cards"}}
+{{if not .Workers}}<div class="empty">No workers yet. <a href="/workers">Add one</a>, then start <span class="mono">energon-worker</span> on a GPU machine.</div>
+{{else}}<div class="cards">
+{{range .Workers}}<div class="card {{.State}}">
+<div class="card-head">{{.Name}} <span class="right">{{template "status" .State}}</span></div>
+<dl>
+{{if .Info.Reason}}<dt>why</dt><dd title="{{.Info.Reason}}">{{.Info.Reason}}</dd>{{end}}
+{{if .Info.JobID}}<dt>job</dt><dd><a href="/jobs/{{.Info.JobID}}">#{{.Info.JobID}}</a></dd>{{end}}
+{{range .Info.GPUs}}<dt>gpu</dt><dd title="{{.Name}}">{{.Name}} · {{gb .MemoryMB}} · {{.UtilPct}}%</dd>{{else}}<dt>gpu</dt><dd class="muted">none</dd>{{end}}
+<dt>os</dt><dd>{{.Info.OS}}/{{.Info.Arch}} · {{.Info.Runtime}}</dd>
+<dt>idle</dt><dd>{{if .Online}}{{secs .Info.IdleSec}}{{else}}—{{end}}</dd>
+<dt>seen</dt><dd>{{ago .LastSeen}}{{if .Drain}} · <span class="muted">draining</span>{{end}}</dd>
+</dl>
+</div>{{end}}
+</div>{{end}}
+{{end}}
+
+{{define "jobs-table"}}
+{{if not .Jobs}}<div class="empty">The queue is empty. <a href="/jobs/new">Submit a job</a>.</div>
+{{else}}<div class="panel" style="padding:0"><table>
+<thead><tr><th>#</th><th>Job</th><th>Status</th><th>Worker</th><th>Run time</th><th>Created</th></tr></thead>
+<tbody>
+{{range .Jobs}}<tr>
+<td><a href="/jobs/{{.ID}}">{{.ID}}</a></td>
+<td class="name"><a href="/jobs/{{.ID}}" title="{{.Name}}">{{.Name}}</a> <span class="muted small">{{.Kind}}</span></td>
+<td>{{template "status" .Status}}{{if .Preemptions}} <span class="muted small" title="handed back to a user">⏸{{.Preemptions}}</span>{{end}}</td>
+<td>{{.WorkerName}}</td>
+<td class="small">{{elapsed .}}</td>
+<td class="small muted">{{ago .Created}}</td>
+</tr>{{end}}
+</tbody></table></div>{{end}}
+{{end}}

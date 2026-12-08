@@ -1,0 +1,36 @@
+# energon worker config: key = value. Linux: ~/.config/energon/worker.conf
+# Windows: %LOCALAPPDATA%\energon\worker.conf. Paths may use ~/ or $VARS.
+
+hub_url = http://hub.example:8090
+token = <from the hub's Workers page>
+name = <this machine>
+
+# Container runtime: podman (Linux default) or docker (Windows default, Docker Desktop).
+#runtime = podman
+# How the runtime gets the GPU. Linux podman uses CDI (nvidia-ctk cdi generate);
+# Docker uses --gpus all.
+#gpu_args = --device nvidia.com/gpu=all
+#run_args = --security-opt=label=disable
+
+# Idle policy.
+#min_idle = 5m         # nobody used the machine this long: it may take a job
+#active_within = 15s   # input this recent while a job runs: freeze the job
+#resume_after = 1m     # a frozen job resumes once the user has been away this long
+#grace = 2m            # a job frozen this long is stopped and goes back to the queue
+#check_interval = 5s
+#busy_gpu_util = 30    # % GPU load by something else (no job running) = busy
+# Programs that mean "someone is using this machine" (games, editors). Linux matches
+# /proc/*/comm (first 15 characters); Windows matches the .exe name.
+#busy_processes = steam_osvc, eldenring.exe
+#ignore_remote_sessions = no   # yes: SSH sessions don't count as someone using it
+
+# While this file exists the worker takes no jobs and freezes a running one
+# (energon-worker hold / release).
+#hold_file = ~/.config/energon/hold
+
+#work_dir = ~/.local/share/energon/work
+#cache_dir = ~/.local/share/energon/cache    # model downloads live here: keep it on a big disk
+#log_file =                                  # Windows default: %LOCALAPPDATA%\energon\worker.log
+
+# Testing only: pretend nobody ever uses this machine.
+#force_idle = no

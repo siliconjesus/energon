@@ -1,0 +1,12 @@
+{{define "login"}}<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Log in · energon</title><link rel="icon" href="/static/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/static/style.css"></head>
+<body><main style="max-width:360px;margin-top:12vh">
+<h1><img src="/static/favicon.svg" alt="" width="28"> energon</h1>
+{{if .Error}}<p class="pill s-failed">Wrong password</p>{{end}}
+<form method="post" action="/login" class="panel">
+<input type="password" name="password" placeholder="Password" autofocus autocomplete="current-password">
+<p><button class="primary" type="submit">Log in</button></p>
+</form>
+</main></body></html>
+{{end}}

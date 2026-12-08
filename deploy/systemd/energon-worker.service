@@ -1,0 +1,20 @@
+# energon worker as a systemd *user* service, so it can ask GNOME for exact
+# input idle time on the user's session bus.
+#   install -Dm755 energon-worker ~/.local/bin/energon-worker
+#   install -Dm600 /dev/null ~/.config/energon/worker.conf   # then fill it in (see worker.conf.example)
+#   cp deploy/systemd/energon-worker.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now energon-worker
+#   sudo loginctl enable-linger $USER    # keep working when nobody is logged in
+[Unit]
+Description=energon worker (runs AI jobs while this machine is idle)
+After=network-online.target
+
+[Service]
+ExecStart=%h/.local/bin/energon-worker
+Restart=always
+RestartSec=10
+# Jobs are containers; the worker itself needs little.
+Nice=5
+
+[Install]
+WantedBy=default.target

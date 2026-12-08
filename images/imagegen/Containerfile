@@ -1,0 +1,10 @@
+# Image-generation job image for energon (Hugging Face diffusers on CUDA).
+#   podman build -t localhost/energon-imagegen:latest images/imagegen
+#   docker build -t localhost/energon-imagegen:latest images/imagegen   (Windows workers)
+# PyTorch cu128 wheels include Blackwell (RTX 50xx, sm_120) kernels.
+FROM docker.io/library/python:3.12-slim
+ENV PIP_NO_CACHE_DIR=1 PYTHONUNBUFFERED=1 HF_HOME=/cache/huggingface
+RUN pip install --index-url https://download.pytorch.org/whl/cu128 torch==2.9.* && \
+    pip install "diffusers>=0.35" "transformers>=4.56" accelerate safetensors sentencepiece protobuf pillow
+COPY generate.py /usr/local/bin/generate.py
+ENTRYPOINT ["python", "/usr/local/bin/generate.py"]

@@ -1,0 +1,29 @@
+{{define "head"}}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}}</title>
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/htmx.min.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="/" class="brand"><img src="/static/favicon.svg" alt="">energon</a>
+<nav class="tabs">
+<a href="/"{{if eq .Tab "queue"}} class="active"{{end}}>Queue</a>
+<a href="/jobs/new"{{if eq .Tab "new"}} class="active"{{end}}>New job</a>
+<a href="/workers"{{if eq .Tab "workers"}} class="active"{{end}}>Workers</a>
+</nav>
+<form method="post" action="/logout" class="inline right"><button class="small">Log out</button></form>
+</header>
+<main>
+{{end}}
+
+{{define "foot"}}
+</main>
+</body>
+</html>
+{{end}}
+
+{{define "status"}}<span class="pill s-{{.}}">{{.}}</span>{{end}}

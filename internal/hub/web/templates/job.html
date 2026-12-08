@@ -1,0 +1,44 @@
+{{define "job"}}{{template "head" .}}
+<div id="job" hx-get="/jobs/{{.Job.ID}}/fragment" hx-trigger="every 4s [document.getElementById('job-active')]" hx-swap="innerHTML"
+  hx-on::after-swap="htmx.trigger('#log', 'refresh')">{{template "job-body" .}}</div>
+
+<h2>Log</h2>
+<pre class="log" id="log" hx-get="/jobs/{{.Job.ID}}/log" hx-trigger="load, refresh, every 3s [document.getElementById('job-active')]"
+  hx-on::after-swap="this.scrollTop = this.scrollHeight"></pre>
+<p class="small"><a href="/jobs/{{.Job.ID}}/log?all">Whole log</a></p>
+
+<h2>Spec</h2>
+<pre class="small">{{json .Job.Spec}}</pre>
+{{template "foot" .}}{{end}}
+
+{{define "job-body"}}{{with .Job}}
+{{if active .Status}}<span id="job-active" hidden></span>{{else if eq .Status "queued"}}<span id="job-active" hidden></span>{{end}}
+<h1>#{{.ID}} {{.Name}} {{template "status" .Status}}</h1>
+<div class="actions">
+{{if not (final .Status)}}<form method="post" action="/jobs/{{.ID}}/cancel" class="inline"><button class="danger">Cancel</button></form>{{end}}
+<form method="post" action="/jobs/{{.ID}}/clone" class="inline"><button>Run again</button></form>
+{{if final .Status}}<form method="post" action="/jobs/{{.ID}}/delete" class="inline" onsubmit="return confirm('Delete job {{.ID}} and its results?')"><button class="danger">Delete</button></form>{{end}}
+</div>
+<div class="panel"><table class="facts">
+{{if .Message}}<tr><th>Message</th><td>{{.Message}}</td></tr>{{end}}
+<tr><th>Kind</th><td>{{.Kind}}</td></tr>
+{{range $k, $v := .Params}}{{if ne $k "prompt"}}<tr><th>{{$k}}</th><td class="mono">{{$v}}</td></tr>{{end}}{{end}}
+{{with .Params.prompt}}<tr><th>Prompt</th><td style="white-space:pre-wrap">{{.}}</td></tr>{{end}}
+<tr><th>Worker</th><td>{{if .WorkerName}}{{.WorkerName}}{{else}}<span class="muted">not yet</span>{{end}}</td></tr>
+<tr><th>Attempts</th><td>{{.Attempt}}{{if .Preemptions}} · handed back to a user {{.Preemptions}}×{{end}}{{if .Lost}} · worker lost {{.Lost}}×{{end}}</td></tr>
+<tr><th>Created</th><td>{{.Created.Format "2006-01-02 15:04:05"}}</td></tr>
+{{if not .Started.IsZero}}<tr><th>Run time</th><td>{{elapsed .}}</td></tr>{{end}}
+{{if .ExitCode}}<tr><th>Exit code</th><td>{{.ExitCode}}</td></tr>{{end}}
+</table></div>
+{{end}}
+
+{{if .Outputs}}<h2>Results</h2>
+{{$id := .Job.ID}}
+<div class="gallery">{{range .Outputs}}{{if .Image}}<a href="/jobs/{{$id}}/files/{{.Path}}" target="_blank"><img src="/jobs/{{$id}}/files/{{.Path}}" alt="{{.Path}}" loading="lazy"></a>{{end}}{{end}}</div>
+{{range .Outputs}}{{if .Text}}<div class="panel"><div class="small muted">{{.Path}}</div><div class="response">{{.Text}}</div></div>{{end}}{{end}}
+<div class="panel" style="padding:0"><table>
+<thead><tr><th>File</th><th>Size</th><th></th></tr></thead><tbody>
+{{range .Outputs}}<tr><td class="mono"><a href="/jobs/{{$id}}/files/{{.Path}}" target="_blank">{{.Path}}</a></td><td class="small">{{size .Size}}</td><td><a class="small" href="/jobs/{{$id}}/files/{{.Path}}?download">download</a></td></tr>{{end}}
+</tbody></table></div>
+{{end}}
+{{end}}

@@ -1,0 +1,27 @@
+# Rootless Quadlet: the energon hub as a systemd *user* service.
+#   podman build -t localhost/energon-hub:latest -f Containerfile .
+#   mkdir -p ~/.config/containers/systemd && cp deploy/podman/energon-hub.container ~/.config/containers/systemd/
+#   (umask 077; printf 'ENERGON_UI_PASSWORD=%s\nENERGON_SECRET=%s\n' "<choose one>" "$(openssl rand -hex 32)" > ~/.config/energon-hub.env)
+#   systemctl --user daemon-reload && systemctl --user start energon-hub
+#   podman exec energon-hub energon-hub -data /data worker add <name>     # prints the worker's token
+# One-time, as root:
+#   sudo loginctl enable-linger $USER
+#   sudo firewall-cmd --permanent --add-port=8090/tcp && sudo firewall-cmd --reload
+[Unit]
+Description=energon hub (AI job queue)
+After=network-online.target
+
+[Container]
+ContainerName=energon-hub
+Image=localhost/energon-hub:latest
+PublishPort=8090:8090
+Volume=energon-data:/data:Z
+Timezone=local
+EnvironmentFile=%h/.config/energon-hub.env
+AutoUpdate=local
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=default.target
