@@ -35,7 +35,7 @@ Status keys: `[ ]` to do, `[~]` in progress, `[!]` blocked, `[?]` idea (not comm
 - [ ] UI: a locked session shows as "idle 24h00m"; say "locked" instead
 - [?] `wslc` (WSL container) as a Windows runtime instead of Docker Desktop: Docker-style CLI (`wslc run -d --name -e -p`, `--gpus all`) built into WSL; seen in the energon-win11 VM (Insider build 26300). Check flag coverage vs runArgs (run/rm -f/ps/pull/labels), allow `runtime = wslc` in config.go, simplify install-worker.ps1; check which Windows builds ship it
 - [ ] Family PCs (blaster, corgmaster): Docker Desktop + install-worker.ps1 once the VM test passes; pick busy_processes per machine
-- [ ] Internal git hosting (system TBD) and a remote for this repo
+- [x] Remote: public GitHub repo siliconjesus/energon (2026-12-08, MIT); internal git hosting still TBD for later
 - [ ] Image registry for job images so Windows workers need not build images locally (OpenShift internal registry or Quay)
 
 ## Ideas
