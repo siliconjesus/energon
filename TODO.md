@@ -15,11 +15,15 @@ Status keys: `[ ]` to do, `[~]` in progress, `[!]` blocked, `[?]` idea (not comm
   - [ ] Family IdM accounts: homelab-infra idm-users.yml from inventory/idm-users.csv
   - [ ] Check whether Keycloak can change an expired IdM password at first login (else users set it in the IdM web UI first)
   - [ ] HTTPS for the hub (IdM certificate) so session cookies are Secure
-- [!] Windows test VM on perceptor (`test/windows-vm/`): blocked on a Windows 11 ISO in ~/Downloads
+- [~] Windows test VM on perceptor (`test/windows-vm/`): VM built (energon-win11); WSL 2 nested virt fix applied 2026-12-08
   - [ ] Open TCP 8090 from the libvirt zone to the host hub (runtime firewalld rule, needs sudo)
-  - [ ] Docker Desktop in the VM (nested virtualization for WSL 2); install with install-worker.ps1; test idle, full-screen, lock screen, fast user switching, hold/release with a CPU job
+  - [x] Docker Desktop in the VM runs (2026-12-08, after dropping the Hyper-V enlightenments and using 1 socket x 4 cores)
+  - [ ] Install with install-worker.ps1; test idle, full-screen, lock screen, fast user switching, hold/release with a CPU job
+  - [ ] After testing: turn off OneDrive sync in the VM (it's signed in with the personal Microsoft account and synced personal files, tax forms included)
+  - [ ] Debloat the VM further (remove preinstalled apps, Copilot, news/weather widgets, Outlook, etc.)
 - [ ] Hub home: rootless Quadlet on laserbeak next to beacon (port 8090), later OpenShift (devastator); SSO via Keycloak, break-glass password set
 - [ ] perceptor worker as a user service, from ansible-workstation (role or tasks: binary, config from vault, unit, linger)
+- [?] `wslc` (WSL container) as a Windows runtime instead of Docker Desktop: Docker-style CLI (`wslc run -d --name -e -p`, `--gpus all`) built into WSL; seen in the energon-win11 VM (Insider build 26300). Check flag coverage vs runArgs (run/rm -f/ps/pull/labels), allow `runtime = wslc` in config.go, simplify install-worker.ps1; check which Windows builds ship it
 - [ ] Family PCs (blaster, corgmaster): Docker Desktop + install-worker.ps1 once the VM test passes; pick busy_processes per machine
 - [ ] Internal git hosting (system TBD) and a remote for this repo
 - [ ] Image registry for job images so Windows workers need not build images locally (OpenShift internal registry or Quay)
