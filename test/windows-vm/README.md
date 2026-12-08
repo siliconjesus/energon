@@ -48,11 +48,13 @@ copy `deploy/windows/install-worker.ps1` into `bin/`, and add a worker named
 
 ## 5. Test checklist
 
-- [ ] `energon-worker.exe status` changes with mouse input (idle seconds reset)
-- [ ] Idle 5 min → worker shows **idle** on the hub; a CPU job runs and returns results
-- [ ] Move the mouse during a job → **paused** within ~15 s; leave it → resumes after 1 min
-- [ ] Keep using it for 2 min → job **requeued**, container gone (`docker ps -a`)
-- [ ] Lock the screen (Win+L) → counts as away
+First pass 2026-12-08 (job 10, alpine CPU job): the checked items passed.
+
+- [x] `energon-worker.exe status` changes with mouse input (idle seconds reset)
+- [x] Idle 5 min → worker shows **idle** on the hub; a CPU job runs and returns results
+- [x] Move the mouse during a job → **paused** within ~15 s; leave it → resumes after 1 min
+- [x] Keep using it for 2 min → job **requeued**, container gone (`docker ps -a`)
+- [x] Lock the screen (Win+L) → counts as away
 - [ ] A full-screen app (video player full screen, or a DirectX demo) → **busy** without input
 - [ ] Second local account + fast user switching → **busy** ("another user … at the console")
 - [ ] `hold` / `release`; reboot → task restarts the worker at sign-in; leftover containers removed
