@@ -7,8 +7,7 @@ Status keys: `[ ]` to do, `[~]` in progress, `[!]` blocked, `[?]` idea (not comm
 - [x] Hub UI (htmx): queue and workers dashboard, new job (LLM / image / any container, file uploads), job page with live log and results gallery, workers page (add, drain, new token, remove)
 - [x] Worker (Linux): GNOME idle monitor + logind, busy processes, GPU load, hold file; pause → resume or requeue after grace; podman + CDI
 - [x] Worker (Windows): GetLastInputInfo, full-screen detection, other user at the console; Docker Desktop; logon-task installer (untested)
-- [x] Tested on perceptor: CPU job with inputs and nested outputs; pause, resume and grace requeue; LLM job on the RTX 5060 Ti (CUDA JIT cache in /cache: 34 s → 1.4 s)
-
+- [x] Tested on perceptor: CPU job with inputs and nested outputs; pause, resume and grace requeue; LLM job on the RTX 5060 Ti (CUDA JIT cache in /cache: 34 s → 1.4 s); SDXL-turbo images (0.5 s each once loaded)
 - [x] Single sign-on (OIDC, Keycloak): energon-users / energon-admins, job owners, admin-only worker controls, break-glass password; tested with test/oidc/run.sh (2026-12-08)
 
 ## Next
@@ -19,8 +18,7 @@ Status keys: `[ ]` to do, `[~]` in progress, `[!]` blocked, `[?]` idea (not comm
 - [!] Windows test VM on perceptor (`test/windows-vm/`): blocked on a Windows 11 ISO in ~/Downloads
   - [ ] Open TCP 8090 from the libvirt zone to the host hub (runtime firewalld rule, needs sudo)
   - [ ] Docker Desktop in the VM (nested virtualization for WSL 2); install with install-worker.ps1; test idle, full-screen, lock screen, fast user switching, hold/release with a CPU job
-- [ ] Image generation: build `images/imagegen` on perceptor and run an SDXL-turbo job end to end
-- [ ] Hub home: rootless Quadlet on laserbeak next to beacon (port 8090), later OpenShift (devastator); UI password set
+- [ ] Hub home: rootless Quadlet on laserbeak next to beacon (port 8090), later OpenShift (devastator); SSO via Keycloak, break-glass password set
 - [ ] perceptor worker as a user service, from ansible-workstation (role or tasks: binary, config from vault, unit, linger)
 - [ ] Family PCs (blaster, corgmaster): Docker Desktop + install-worker.ps1 once the VM test passes; pick busy_processes per machine
 - [ ] Internal git hosting (system TBD) and a remote for this repo
