@@ -23,6 +23,16 @@ Status keys: `[ ]` to do, `[~]` in progress, `[!]` blocked, `[?]` idea (not comm
   - [ ] Debloat the VM further (remove preinstalled apps, Copilot, news/weather widgets, Outlook, etc.)
 - [ ] Hub home: rootless Quadlet on laserbeak next to beacon (port 8090), later OpenShift (devastator); SSO via Keycloak, break-glass password set
 - [ ] perceptor worker as a user service, from ansible-workstation (role or tasks: binary, config from vault, unit, linger)
+- [ ] Automate the Windows VM test (`test/windows-vm/e2e.sh`), ~5 min instead of 20+ by hand:
+  - [ ] Read-only JSON API on the hub: `GET /api/v1/workers`, `GET /api/v1/jobs/{id}` (state, events) so tests stop scraping HTML fragments
+  - [ ] Fast test worker.conf for the VM: min_idle 20s, active_within 5s, resume_after 15s, grace 40s, check_interval 2s
+  - [ ] Input from the host: `virsh send-key energon-win11 KEY_SHIFT` (user present), `KEY_LEFTMETA KEY_L` (lock); unlock PIN via env var, never in the repo
+  - [ ] QEMU guest agent: add the org.qemu.guest_agent.0 channel + install qemu-ga from virtio-win; use it for `docker ps -a`, worker.log, hold/release
+  - [ ] libvirt snapshot `clean` once the VM is set up (Docker, worker, debloat, OneDrive off); revert before each run
+  - [ ] Script: submit CPU job → running → key → paused → resumed → keys for grace → requeued + no containers → Win+L → runs → hold/release → result.txt back
+  - Manual still: fast user switching, full-screen detection, real installs on family PCs
+- [ ] UI: Run time on a requeued job shows time since creation (job 10: 8m58s after ~1 min of running)
+- [ ] UI: a locked session shows as "idle 24h00m"; say "locked" instead
 - [?] `wslc` (WSL container) as a Windows runtime instead of Docker Desktop: Docker-style CLI (`wslc run -d --name -e -p`, `--gpus all`) built into WSL; seen in the energon-win11 VM (Insider build 26300). Check flag coverage vs runArgs (run/rm -f/ps/pull/labels), allow `runtime = wslc` in config.go, simplify install-worker.ps1; check which Windows builds ship it
 - [ ] Family PCs (blaster, corgmaster): Docker Desktop + install-worker.ps1 once the VM test passes; pick busy_processes per machine
 - [ ] Internal git hosting (system TBD) and a remote for this repo
