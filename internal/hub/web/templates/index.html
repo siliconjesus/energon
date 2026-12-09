@@ -22,7 +22,7 @@
 {{if .Info.JobID}}<dt>job</dt><dd><a href="/jobs/{{.Info.JobID}}">#{{.Info.JobID}}</a></dd>{{end}}
 {{range .Info.GPUs}}<dt>gpu</dt><dd title="{{.Name}}">{{.Name}} · {{gb .MemoryMB}} · {{.UtilPct}}%</dd>{{else}}<dt>gpu</dt><dd class="muted">none</dd>{{end}}
 <dt>os</dt><dd>{{.Info.OS}}/{{.Info.Arch}} · {{.Info.Runtime}}</dd>
-<dt>idle</dt><dd>{{if .Online}}{{secs .Info.IdleSec}}{{else}}—{{end}}</dd>
+<dt>idle</dt><dd>{{if not .Online}}—{{else if ge .Info.IdleSec 86400}}away{{else}}{{secs .Info.IdleSec}}{{end}}</dd>
 <dt>seen</dt><dd>{{ago .LastSeen}}{{if .Drain}} · <span class="muted">draining</span>{{end}}</dd>
 </dl>
 </div>{{end}}

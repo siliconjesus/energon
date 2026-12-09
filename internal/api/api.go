@@ -121,3 +121,20 @@ type JobEvent struct {
 	ExitCode int    `json:"exit_code"`
 	Message  string `json:"message,omitempty"`
 }
+
+// ValidImage reports whether s can safely go on a container runtime's command
+// line as the image name. The image is the last argument before the command,
+// so a value starting with "-" would be read as a flag ("--privileged",
+// "--volume=/:/host"); whitespace and control characters never belong in an
+// image reference either.
+func ValidImage(s string) bool {
+	if s == "" || s[0] == '-' {
+		return false
+	}
+	for _, r := range s {
+		if r <= ' ' || r == 0x7f {
+			return false
+		}
+	}
+	return true
+}

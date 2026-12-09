@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+
+	"energon/internal/api"
 )
 
 // llmScript runs inside the stock Ollama image: start the server, pull the
@@ -108,6 +110,9 @@ func (s *Server) buildSpec(f form) (j *Job, inputs map[string]string, err error)
 		j.Spec.Image = strings.TrimSpace(f.FormValue("image"))
 		if j.Spec.Image == "" {
 			return nil, nil, errors.New("an image is required")
+		}
+		if !api.ValidImage(j.Spec.Image) {
+			return nil, nil, fmt.Errorf("%q is not an image name (no leading \"-\", no spaces)", j.Spec.Image)
 		}
 		if c := strings.TrimSpace(f.FormValue("command")); c != "" {
 			j.Spec.Entrypoint = []string{"/bin/sh", "-c"}
