@@ -1,0 +1,28 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: gofmt
+        run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+      - name: vet (linux, windows)
+        run: go vet ./... && GOOS=windows go vet ./...
+      - name: test
+        run: go test -race ./...
+      - name: build (linux, windows)
+        run: |
+          CGO_ENABLED=0 go build -trimpath -o bin/ ./cmd/...
+          CGO_ENABLED=0 GOOS=windows go build -trimpath -ldflags=-H=windowsgui -o bin/energon-worker.exe ./cmd/energon-worker

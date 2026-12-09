@@ -165,7 +165,7 @@ func (s *Store) DeleteWorker(id int64) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	// Anything it held goes back in the queue.
-	if _, err := s.db.Exec(`UPDATE jobs SET status=?, worker_id=NULL, lease_expires=0 WHERE worker_id=? AND status IN (?,?,?)`,
+	if _, err := s.db.Exec(`UPDATE jobs SET status=?, worker_id=NULL, lease_expires=0, started=0 WHERE worker_id=? AND status IN (?,?,?)`,
 		api.StatusQueued, id, api.StatusAssigned, api.StatusRunning, api.StatusPaused); err != nil {
 		return err
 	}
@@ -445,7 +445,7 @@ func (s *Store) Event(w Worker, jobID int64, ev api.JobEvent, ttl time.Duration)
 		_, err = s.db.Exec(`UPDATE jobs SET status=?, lease_expires=?, message=? WHERE id=?`,
 			api.StatusPaused, time.Now().Add(ttl).Unix(), ev.Message, jobID)
 	case api.EventPreempted:
-		_, err = s.db.Exec(`UPDATE jobs SET status=?, worker_id=NULL, lease_expires=0, preemptions=preemptions+1, message=? WHERE id=?`,
+		_, err = s.db.Exec(`UPDATE jobs SET status=?, worker_id=NULL, lease_expires=0, started=0, preemptions=preemptions+1, message=? WHERE id=?`,
 			api.StatusQueued, ev.Message, jobID)
 		requeued = true
 	case api.EventSucceeded, api.EventFailed:
@@ -507,7 +507,7 @@ func (s *Store) ReapExpired() (requeued, failed []int64, err error) {
 				api.StatusFailed, now, fmt.Sprintf("worker stopped responding (%d times)", r.lost+1), r.id)
 			failed = append(failed, r.id)
 		} else {
-			_, err = s.db.Exec(`UPDATE jobs SET status=?, lost=lost+1, worker_id=NULL, lease_expires=0, message='worker stopped responding; requeued' WHERE id=?`,
+			_, err = s.db.Exec(`UPDATE jobs SET status=?, lost=lost+1, worker_id=NULL, lease_expires=0, started=0, message='worker stopped responding; requeued' WHERE id=?`,
 				api.StatusQueued, r.id)
 			requeued = append(requeued, r.id)
 		}

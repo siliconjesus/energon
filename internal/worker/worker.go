@@ -209,6 +209,12 @@ func (s *logShipper) take() []byte {
 // (handed back to a user), or lost (canceled at the hub).
 func (w *Worker) runJob(ctx context.Context, l *api.Lease) {
 	log.Printf("job %d attempt %d: %s", l.JobID, l.Attempt, l.Name)
+	// Never trust the hub alone: an image starting with "-" would be read as a
+	// runtime flag (--privileged, --volume=/:/host).
+	if !api.ValidImage(l.Spec.Image) {
+		w.finish(l, api.EventFailed, -1, fmt.Sprintf("worker: refusing image %q", l.Spec.Image))
+		return
+	}
 	// The lease long-poll can take a while; make sure nobody sat down meanwhile.
 	if s := w.det.Sample(false); s.IdleFor < w.cfg.MinIdle || w.held() {
 		w.finish(l, api.EventPreempted, 0, "machine became busy before the job started: "+s.Reason)
@@ -225,10 +231,13 @@ func (w *Worker) runJob(ctx context.Context, l *api.Lease) {
 	}
 	_ = os.Chmod(out, 0o777) // containers may run as a non-root user
 	if l.Inputs {
-		if err := w.fetchInputs(ctx, l, in); err != nil {
-			if errors.Is(err, ErrLost) {
-				return
-			}
+		kctx, done := w.keepAlive(ctx, l, "fetching inputs")
+		err := w.fetchInputs(kctx, l, in)
+		if lost := done(); lost || gone(err) {
+			log.Printf("job %d: the hub took it back while fetching inputs", l.JobID)
+			return
+		}
+		if err != nil {
 			w.finish(l, api.EventFailed, -1, "worker: fetching inputs: "+err.Error())
 			return
 		}
@@ -257,7 +266,7 @@ func (w *Worker) runJob(ctx context.Context, l *api.Lease) {
 	defer tick.Stop()
 	flush := func() {
 		if b := ship.take(); b != nil {
-			if err := w.hub.log(context.WithoutCancel(ctx), l, b); err != nil && !errors.Is(err, ErrLost) {
+			if err := w.hub.log(context.WithoutCancel(ctx), l, b); err != nil && !gone(err) {
 				log.Printf("job %d: log upload: %v", l.JobID, err)
 			}
 		}
@@ -327,7 +336,14 @@ func (w *Worker) runJob(ctx context.Context, l *api.Lease) {
 			state, reason = api.WorkerPaused, s.Reason
 		}
 		r, err := w.hub.heartbeat(ctx, w.heartbeat(s, state, reason, l))
-		if err == nil {
+		switch {
+		case errors.Is(err, ErrUnauthorized):
+			// The hub has already requeued the job; running on would only
+			// duplicate the work.
+			log.Printf("job %d: %v; stopping", l.JobID, err)
+			stop()
+			return
+		case err == nil:
 			w.drain = r.Drain
 			if r.CancelJob {
 				log.Printf("job %d: canceled at the hub; stopping", l.JobID)
@@ -335,6 +351,39 @@ func (w *Worker) runJob(ctx context.Context, l *api.Lease) {
 				return
 			}
 		}
+	}
+}
+
+// keepAlive sends heartbeats for l every check interval until done is called,
+// so the lease does not expire during a long transfer (inputs or results can
+// be gigabytes; no heartbeats otherwise go out then). The returned context is
+// canceled when the hub takes the job back, and done reports whether it did.
+func (w *Worker) keepAlive(ctx context.Context, l *api.Lease, what string) (context.Context, func() (lost bool)) {
+	ctx, cancel := context.WithCancel(ctx)
+	var lost bool
+	finished := make(chan struct{})
+	go func() {
+		defer close(finished)
+		t := time.NewTicker(w.cfg.CheckInterval)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+			}
+			r, err := w.hub.heartbeat(ctx, w.heartbeat(w.det.Sample(true), api.WorkerRunning, what, l))
+			if gone(err) || (err == nil && r.CancelJob) {
+				lost = true
+				cancel()
+				return
+			}
+		}
+	}()
+	return ctx, func() bool {
+		cancel()
+		<-finished
+		return lost
 	}
 }
 
@@ -360,8 +409,10 @@ func (w *Worker) complete(ctx context.Context, l *api.Lease, out string, waitErr
 			code = -1
 		}
 	}
-	upErr := w.upload(ctx, l, out)
-	if errors.Is(upErr, ErrLost) {
+	kctx, done := w.keepAlive(ctx, l, "uploading results")
+	upErr := w.upload(kctx, l, out)
+	if lost := done(); lost || gone(upErr) {
+		log.Printf("job %d: the hub took it back while uploading results", l.JobID)
 		return
 	}
 	switch {
@@ -395,7 +446,7 @@ func (w *Worker) finish(l *api.Lease, event string, code int, msg string) {
 	ctx := context.Background()
 	for i := 0; i < 5; i++ {
 		err := w.hub.event(ctx, l, api.JobEvent{Event: event, ExitCode: code, Message: msg})
-		if err == nil || errors.Is(err, ErrLost) {
+		if err == nil || gone(err) {
 			log.Printf("job %d: %s %s", l.JobID, event, msg)
 			return
 		}

@@ -117,6 +117,55 @@ func TestPreemptRequeuesAndStaleAttemptRejected(t *testing.T) {
 	}
 }
 
+// Run time counts from the start of the current attempt, not the first one
+// (a requeued job used to show the time since its first attempt started,
+// queue wait included).
+func TestRequeueResetsStarted(t *testing.T) {
+	s := newStore(t)
+	a := addWorker(t, s, "a")
+	id := queue(t, s, &Job{Name: "j"})
+	run := func() int {
+		t.Helper()
+		l, _ := s.Lease(a, gpuHB, time.Minute)
+		if l == nil {
+			t.Fatal("nothing leased")
+		}
+		if _, err := s.Event(a, id, api.JobEvent{Attempt: l.Attempt, Event: api.EventRunning}, time.Minute); err != nil {
+			t.Fatal(err)
+		}
+		s.db.Exec(`UPDATE jobs SET started=started-3600 WHERE id=?`, id) // this attempt began an hour ago
+		return l.Attempt
+	}
+	check := func(how string) {
+		t.Helper()
+		if j, _ := s.Job(id); !j.Started.IsZero() {
+			t.Fatalf("after %s: started still set (%s ago)", how, time.Since(j.Started))
+		}
+	}
+
+	_, _ = s.Event(a, id, api.JobEvent{Attempt: run(), Event: api.EventPreempted}, time.Minute)
+	check("preemption")
+
+	run()
+	s.db.Exec(`UPDATE jobs SET lease_expires=1 WHERE id=?`, id)
+	if req, _, _ := s.ReapExpired(); len(req) != 1 {
+		t.Fatal("not reaped")
+	}
+	check("lost worker")
+
+	att := run()
+	// Resuming after a pause keeps the attempt's start time.
+	_, _ = s.Event(a, id, api.JobEvent{Attempt: att, Event: api.EventPaused}, time.Minute)
+	_, _ = s.Event(a, id, api.JobEvent{Attempt: att, Event: api.EventRunning}, time.Minute)
+	if j, _ := s.Job(id); time.Since(j.Started) < 59*time.Minute {
+		t.Fatalf("resume reset started to %s ago", time.Since(j.Started))
+	}
+	if err := s.DeleteWorker(a.ID); err != nil {
+		t.Fatal(err)
+	}
+	check("worker removed")
+}
+
 func TestReaperRequeuesThenFails(t *testing.T) {
 	s := newStore(t)
 	w := addWorker(t, s, "w")
@@ -174,6 +223,13 @@ func TestBuildSpecLLM(t *testing.T) {
 	}
 	if _, _, err := srv.buildSpec(fakeForm{"kind": "container", "image": "x", "env": "BAD LINE"}); err == nil {
 		t.Fatal("bad env line accepted")
+	}
+	// The image is the last argument before the command: a flag there would
+	// reach "podman run" ("--privileged", "--volume=/:/host").
+	for _, img := range []string{"--privileged", "--volume=/:/host", "alpine --privileged"} {
+		if _, _, err := srv.buildSpec(fakeForm{"kind": "container", "image": img}); err == nil {
+			t.Fatalf("image %q accepted", img)
+		}
 	}
 }
 

@@ -18,6 +18,14 @@ import (
 // reassigned, or the attempt is stale): stop the container.
 var ErrLost = errors.New("job no longer belongs to this worker")
 
+// ErrUnauthorized means the hub no longer knows this worker's token (the
+// worker was removed or given a new token): any job it holds was requeued.
+var ErrUnauthorized = errors.New("hub refused the worker token (worker removed, or given a new token?)")
+
+// gone reports whether the hub has taken the job back, so the worker should
+// stop it without reporting anything more.
+func gone(err error) bool { return errors.Is(err, ErrLost) || errors.Is(err, ErrUnauthorized) }
+
 type client struct {
 	base  string
 	token string
@@ -42,6 +50,9 @@ func (c *client) do(ctx context.Context, method, path string, body io.Reader, ct
 		return nil, err
 	}
 	switch {
+	case resp.StatusCode == http.StatusUnauthorized:
+		resp.Body.Close()
+		return nil, ErrUnauthorized
 	case resp.StatusCode == http.StatusConflict || (resp.StatusCode == http.StatusNotFound && strings.HasPrefix(path, "/api/v1/jobs/")):
 		resp.Body.Close()
 		return nil, ErrLost

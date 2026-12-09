@@ -19,7 +19,7 @@ Status keys: `[ ]` to do, `[~]` in progress, `[!]` blocked, `[?]` idea (not comm
   - [ ] Open TCP 8090 from the libvirt zone to the host hub (runtime firewalld rule, needs sudo)
   - [x] Docker Desktop in the VM runs (2026-12-08, after dropping the Hyper-V enlightenments and using 1 socket x 4 cores)
   - [ ] Install with install-worker.ps1; test idle, full-screen, lock screen, fast user switching, hold/release with a CPU job
-  - [ ] After testing: turn off OneDrive sync in the VM (it's signed in with the personal Microsoft account and synced personal files, tax forms included)
+  - [ ] **Now, before the `clean` snapshot:** turn off OneDrive sync in the VM (it's signed in with the personal Microsoft account and synced personal files, tax forms included)
   - [ ] Debloat the VM further (remove preinstalled apps, Copilot, news/weather widgets, Outlook, etc.)
 - [ ] Hub home: rootless Quadlet on laserbeak next to beacon (port 8090), later OpenShift (devastator); SSO via Keycloak, break-glass password set
 - [ ] perceptor worker as a user service, from ansible-workstation (role or tasks: binary, config from vault, unit, linger)
@@ -31,8 +31,13 @@ Status keys: `[ ]` to do, `[~]` in progress, `[!]` blocked, `[?]` idea (not comm
   - [ ] libvirt snapshot `clean` once the VM is set up (Docker, worker, debloat, OneDrive off); revert before each run
   - [ ] Script: submit CPU job → running → key → paused → resumed → keys for grace → requeued + no containers → Win+L → runs → hold/release → result.txt back
   - Manual still: fast user switching, full-screen detection, real installs on family PCs
-- [ ] UI: Run time on a requeued job shows time since creation (job 10: 8m58s after ~1 min of running)
-- [ ] UI: a locked session shows as "idle 24h00m"; say "locked" instead
+- [x] UI: Run time on a requeued job shows time since creation (job 10: 8m58s after ~1 min of running): `started` now resets on every requeue (2026-12-09)
+- [x] UI: a locked session shows as "idle 24h00m"; now "away", with the reason (screen locked, …) on the card (2026-12-09)
+- [x] Security: "Any container" image starting with `-` was passed to `podman run` as a flag (`--privileged`, `--volume=/:/host`); refused by hub and worker (2026-12-09)
+- [x] Worker: heartbeats during input download and result upload, so multi-GB transfers no longer outlive the 90 s lease and get requeued (2026-12-09)
+- [x] Worker: a 401 (worker removed or token rotated) stops the running job instead of finishing a duplicate (2026-12-09)
+- [x] CI: GitHub Actions runs gofmt, vet (Linux + Windows), `go test -race`, builds (2026-12-09)
+- [ ] Job events table (job, attempt, worker, event, time) + `PRAGMA user_version` migrations: unblocks the JSON API below, exact run time without paused time, attempt history on the job page, ntfy
 - [?] `wslc` (WSL container) as a Windows runtime instead of Docker Desktop: Docker-style CLI (`wslc run -d --name -e -p`, `--gpus all`) built into WSL; seen in the energon-win11 VM (Insider build 26300). Check flag coverage vs runArgs (run/rm -f/ps/pull/labels), allow `runtime = wslc` in config.go, simplify install-worker.ps1; check which Windows builds ship it
 - [ ] Family PCs (blaster, corgmaster): Docker Desktop + install-worker.ps1 once the VM test passes; pick busy_processes per machine
 - [x] Remote: public GitHub repo siliconjesus/energon (2026-12-08, MIT); internal git hosting still TBD for later
@@ -43,5 +48,5 @@ Status keys: `[ ]` to do, `[~]` in progress, `[!]` blocked, `[?]` idea (not comm
 - [?] Checkpoint-aware jobs: keep `/out` of a preempted attempt and pass it to the next as `/in/resume`
 - [?] Ollama as a long-lived service on idle workers (keep the model loaded between prompts) instead of one container per prompt
 - [?] Notifications when a job finishes (ntfy), linked to the observability plan
-- [?] Strip ANSI escapes from logs on the hub side for all jobs
+- [ ] Strip ANSI escapes from logs on the hub side for all jobs (Ollama progress bars; small)
 - [?] AMD GPU support (rocm-smi, /dev/kfd)
