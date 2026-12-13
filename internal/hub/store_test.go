@@ -236,3 +236,16 @@ func TestBuildSpecLLM(t *testing.T) {
 type fakeForm map[string]string
 
 func (f fakeForm) FormValue(k string) string { return f[k] }
+
+func TestJobIDsNotReused(t *testing.T) {
+	s := newStore(t)
+	a, _ := s.CreateJob(&Job{Name: "a"})
+	b, _ := s.CreateJob(&Job{Name: "b"})
+	if err := s.DeleteJob(b); err != nil {
+		t.Fatal(err)
+	}
+	c, err := s.CreateJob(&Job{Name: "c"})
+	if err != nil || c <= b || a >= b {
+		t.Fatalf("ids a=%d b=%d c=%d err %v: the deleted newest id was reused", a, b, c, err)
+	}
+}
