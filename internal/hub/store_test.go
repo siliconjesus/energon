@@ -197,7 +197,7 @@ func TestCancelAndDrain(t *testing.T) {
 	w := addWorker(t, s, "w")
 	id := queue(t, s, &Job{Name: "j"})
 	j, _ := s.Lease(w, gpuHB, time.Minute)
-	if err := s.Cancel(id); err != nil {
+	if err := s.Cancel(id, "test"); err != nil {
 		t.Fatal(err)
 	}
 	if r, _ := s.Heartbeat(w, api.Heartbeat{JobID: id, Attempt: j.Attempt}, time.Minute); !r.CancelJob {

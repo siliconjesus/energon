@@ -104,6 +104,15 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/v1/jobs/{id}/outputs", s.worker(s.apiOutputs))
 	mux.HandleFunc("POST /api/v1/jobs/{id}/event", s.worker(s.apiEvent))
 
+	// Client API (client token): see clientapi.go.
+	mux.HandleFunc("POST /api/v1/jobs", s.client(s.apiSubmit))
+	mux.HandleFunc("GET /api/v1/jobs", s.client(s.apiJobs))
+	mux.HandleFunc("GET /api/v1/jobs/{id}", s.client(s.apiJob))
+	mux.HandleFunc("GET /api/v1/jobs/{id}/outputs/{path...}", s.client(s.apiOutput))
+	mux.HandleFunc("GET /api/v1/jobs/{id}/log", s.client(s.apiJobLog))
+	mux.HandleFunc("POST /api/v1/jobs/{id}/cancel", s.client(s.apiCancel))
+	mux.HandleFunc("DELETE /api/v1/jobs/{id}", s.client(s.apiDelete))
+
 	// Web UI.
 	static, _ := fs.Sub(webFS, "web/static")
 	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServerFS(static)))

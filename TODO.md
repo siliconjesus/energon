@@ -11,6 +11,7 @@ Status keys: `[ ]` to do, `[~]` in progress, `[!]` blocked, `[?]` idea (not comm
 - [x] Single sign-on (OIDC, Keycloak): energon-users / energon-admins, job owners, admin-only worker controls, break-glass password; tested with test/oidc/run.sh (2026-12-08)
 
 ## Next
+- [x] Client API for programs (alphatrion first): client tokens with an image allowlist; submit (JSON or multipart with /in files), list, status with outputs, output files, log, cancel, delete; `energon-hub client add|token|rm|list`; unit tests + e2e on perceptor (alpine batch job, force_idle worker) (2026-12-13)
 - [ ] Keycloak (RHBK) in the lab, federated to IdM (homelab-infra; before AAP); then point the hub at it
   - [ ] Family IdM accounts: homelab-infra idm-users.yml from inventory/idm-users.csv
   - [ ] Check whether Keycloak can change an expired IdM password at first login (else users set it in the IdM web UI first)

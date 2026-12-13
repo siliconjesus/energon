@@ -107,6 +107,37 @@ path on or off both work). `test/oidc/lab-realm.json` is a working example.
 If Keycloak's certificate comes from the IdM CA, the hub must trust that CA: in
 the container, mount `/etc/ipa/ca.crt` and set `SSL_CERT_FILE` to it.
 
+## Client API
+
+Programs submit and follow jobs with a **client token**. Each client may run
+only the images on its allowlist, and it sees only its own jobs:
+
+```sh
+energon-hub -data DIR client add alphatrion localhost/alphatrion-analyze:latest   # prints the token once
+energon-hub -data DIR client add tests 'docker.io/library/alpine*'                # trailing * = prefix
+energon-hub -data DIR client token NAME | client rm NAME | client list
+```
+
+| Request | Does |
+|---|---|
+| `POST /api/v1/jobs` | Submits a job. Send a JSON `JobRequest` (`name`, `priority`, `spec`, `params`), or a multipart form whose `job` field holds that JSON and whose `files` parts become `/in` files. Answers `201` with a `JobInfo`. |
+| `GET /api/v1/jobs?status=&limit=` | Lists the client's jobs, newest first. |
+| `GET /api/v1/jobs/{id}` | Returns the job's status, worker, exit code, and its `outputs` once it has finished. |
+| `GET /api/v1/jobs/{id}/outputs/{path}` | Returns one result file. |
+| `GET /api/v1/jobs/{id}/log` | Returns the log (the last 256 KiB; add `?all` for all of it). |
+| `POST /api/v1/jobs/{id}/cancel` | Cancels the job. |
+| `DELETE /api/v1/jobs/{id}` | Deletes a finished job and its files. |
+
+Every request sends the header `Authorization: Bearer <token>`. Types are in
+`internal/api` (`JobRequest`, `JobInfo`). Requests for another client's jobs
+answer 404. A job with `spec.timeout_sec` 0 gets a 6-hour limit.
+
+```sh
+curl -H "Authorization: Bearer $TOKEN" -F files=@batch.jsonl \
+  --form-string 'job={"name":"batch","spec":{"image":"docker.io/library/alpine:3.20","command":["sh","-c","wc -l /in/batch.jsonl > /out/n.txt"]}}' \
+  http://hub:8090/api/v1/jobs
+```
+
 ## Security notes
 
 - Jobs run arbitrary containers on household machines: only trusted people
@@ -116,6 +147,9 @@ the container, mount `/etc/ipa/ca.crt` and set `SSL_CERT_FILE` to it.
   from other sites are refused.
 - Worker tokens are stored hashed; a token only lets a worker lease jobs and
   report on jobs it holds.
+- Client tokens are stored hashed. A client can submit only images on its
+  allowlist (a bare `*` is refused), and can see and manage only its own jobs.
+  A worker token cannot submit jobs, and a client token cannot lease them.
 - Job results are served with `Content-Security-Policy: sandbox`, so an HTML
   result cannot run script in the hub's origin.
 - On Linux, jobs run under rootless podman as the worker's user with SELinux

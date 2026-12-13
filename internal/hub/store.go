@@ -104,7 +104,7 @@ func OpenStore(path string) (*Store, error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1)
-	if _, err := db.Exec(schema); err != nil {
+	if _, err := db.Exec(schema + clientSchema); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("schema: %w", err)
 	}
@@ -463,11 +463,11 @@ func (s *Store) Event(w Worker, jobID int64, ev api.JobEvent, ttl time.Duration)
 
 // Cancel stops a job that has not finished. A worker holding it learns at its
 // next heartbeat and stops the container.
-func (s *Store) Cancel(id int64) error {
+func (s *Store) Cancel(id int64, message string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	_, err := s.db.Exec(`UPDATE jobs SET status=?, finished=?, lease_expires=0, message='canceled from the UI' WHERE id=? AND status IN (?,?,?,?)`,
-		api.StatusCanceled, time.Now().Unix(), id, api.StatusQueued, api.StatusAssigned, api.StatusRunning, api.StatusPaused)
+	_, err := s.db.Exec(`UPDATE jobs SET status=?, finished=?, lease_expires=0, message=? WHERE id=? AND status IN (?,?,?,?)`,
+		api.StatusCanceled, time.Now().Unix(), message, id, api.StatusQueued, api.StatusAssigned, api.StatusRunning, api.StatusPaused)
 	return err
 }
 
