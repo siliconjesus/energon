@@ -404,7 +404,7 @@ func (s *Server) uiCancel(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "only "+j.Owner+" or an admin can cancel this job", http.StatusForbidden)
 		return
 	}
-	if err := s.store.Cancel(j.ID); err != nil {
+	if err := s.store.Cancel(j.ID, "canceled from the UI"); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}

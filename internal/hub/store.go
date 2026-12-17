@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS workers (
   drain      INTEGER NOT NULL DEFAULT 0,
   info       TEXT NOT NULL DEFAULT '{}'
 );
+CREATE TABLE IF NOT EXISTS job_seq (one INTEGER PRIMARY KEY CHECK (one = 1), last INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS jobs (
   id            INTEGER PRIMARY KEY,
   name          TEXT NOT NULL,
@@ -104,7 +105,7 @@ func OpenStore(path string) (*Store, error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1)
-	if _, err := db.Exec(schema); err != nil {
+	if _, err := db.Exec(schema + clientSchema); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("schema: %w", err)
 	}
@@ -264,12 +265,25 @@ func (s *Store) CreateJob(j *Job) (int64, error) {
 		return 0, err
 	}
 	params, _ := json.Marshal(j.Params)
-	r, err := s.db.Exec(`INSERT INTO jobs(name, kind, spec, params, status, priority, created, inputs, owner) VALUES(?,?,?,?,?,?,?,?,?)`,
-		j.Name, j.Kind, string(spec), string(params), StatusStaging, j.Priority, time.Now().Unix(), j.Inputs, j.Owner)
+	// Ids are never reused, even after the newest job is deleted: a client that
+	// still holds an old id must get 404, not someone else's new job.
+	tx, err := s.db.Begin()
 	if err != nil {
 		return 0, err
 	}
-	return r.LastInsertId()
+	defer tx.Rollback()
+	var id int64
+	if err := tx.QueryRow(`SELECT MAX(COALESCE((SELECT MAX(id) FROM jobs), 0), COALESCE((SELECT last FROM job_seq), 0)) + 1`).Scan(&id); err != nil {
+		return 0, err
+	}
+	if _, err := tx.Exec(`INSERT INTO jobs(id, name, kind, spec, params, status, priority, created, inputs, owner) VALUES(?,?,?,?,?,?,?,?,?,?)`,
+		id, j.Name, j.Kind, string(spec), string(params), StatusStaging, j.Priority, time.Now().Unix(), j.Inputs, j.Owner); err != nil {
+		return 0, err
+	}
+	if _, err := tx.Exec(`INSERT INTO job_seq(one, last) VALUES(1, ?) ON CONFLICT(one) DO UPDATE SET last=excluded.last`, id); err != nil {
+		return 0, err
+	}
+	return id, tx.Commit()
 }
 
 // Release queues a staged job.
@@ -463,11 +477,11 @@ func (s *Store) Event(w Worker, jobID int64, ev api.JobEvent, ttl time.Duration)
 
 // Cancel stops a job that has not finished. A worker holding it learns at its
 // next heartbeat and stops the container.
-func (s *Store) Cancel(id int64) error {
+func (s *Store) Cancel(id int64, message string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	_, err := s.db.Exec(`UPDATE jobs SET status=?, finished=?, lease_expires=0, message='canceled from the UI' WHERE id=? AND status IN (?,?,?,?)`,
-		api.StatusCanceled, time.Now().Unix(), id, api.StatusQueued, api.StatusAssigned, api.StatusRunning, api.StatusPaused)
+	_, err := s.db.Exec(`UPDATE jobs SET status=?, finished=?, lease_expires=0, message=? WHERE id=? AND status IN (?,?,?,?)`,
+		api.StatusCanceled, time.Now().Unix(), message, id, api.StatusQueued, api.StatusAssigned, api.StatusRunning, api.StatusPaused)
 	return err
 }
 

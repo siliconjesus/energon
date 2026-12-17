@@ -3,6 +3,8 @@
 //
 //	energon-hub -listen :8090 -data /var/lib/energon
 //	energon-hub -data /var/lib/energon worker add perceptor   # prints the worker's token
+//	energon-hub -data /var/lib/energon client add alphatrion localhost/alphatrion-analyze:latest
+//	                                                          # API client allowed to run that image; prints its token
 //
 // Environment:
 //
@@ -25,6 +27,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 	_ "time/tzdata"
 
@@ -43,7 +46,7 @@ func main() {
 	llmImage := flag.String("llm-image", "docker.io/ollama/ollama:latest", "image for LLM prompt jobs")
 	imgImage := flag.String("imagegen-image", "localhost/energon-imagegen:latest", "image for image-generation jobs")
 	flag.Usage = func() {
-		fmt.Fprintf(flag.CommandLine.Output(), "usage: %s [flags]\n       %s [-data DIR] worker add|token NAME\n\n", os.Args[0], os.Args[0])
+		fmt.Fprintf(flag.CommandLine.Output(), "usage: %[1]s [flags]\n       %[1]s [-data DIR] worker add|token NAME\n       %[1]s [-data DIR] client add NAME IMAGE... | client token|rm NAME | client list\n\nIMAGE is an image a client may run; end it with * for a prefix (localhost/alphatrion-*).\n\n", os.Args[0])
 		flag.PrintDefaults()
 	}
 	flag.Parse()
@@ -125,6 +128,43 @@ func command(store *hub.Store, args []string) int {
 		fmt.Println(tok)
 		return 0
 	}
+	if len(args) >= 2 && args[0] == "client" {
+		return clientCommand(store, args[1:])
+	}
 	flag.Usage()
 	return 2
+}
+
+func clientCommand(store *hub.Store, args []string) int {
+	var tok string
+	var err error
+	switch {
+	case args[0] == "add" && len(args) >= 3:
+		tok, err = store.AddClient(args[1], args[2:])
+	case args[0] == "token" && len(args) == 2:
+		tok, err = store.RotateClientToken(args[1])
+	case args[0] == "rm" && len(args) == 2:
+		err = store.DeleteClient(args[1])
+	case args[0] == "list" && len(args) == 1:
+		cs, lerr := store.Clients()
+		for _, c := range cs {
+			used := "never"
+			if !c.LastUsed.IsZero() {
+				used = c.LastUsed.Format(time.RFC3339)
+			}
+			fmt.Printf("%s\timages=%s\tlast used %s\n", c.Name, strings.Join(c.Images, ","), used)
+		}
+		err = lerr
+	default:
+		flag.Usage()
+		return 2
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	if tok != "" {
+		fmt.Println(tok)
+	}
+	return 0
 }

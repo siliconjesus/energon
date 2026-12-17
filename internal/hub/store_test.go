@@ -197,7 +197,7 @@ func TestCancelAndDrain(t *testing.T) {
 	w := addWorker(t, s, "w")
 	id := queue(t, s, &Job{Name: "j"})
 	j, _ := s.Lease(w, gpuHB, time.Minute)
-	if err := s.Cancel(id); err != nil {
+	if err := s.Cancel(id, "test"); err != nil {
 		t.Fatal(err)
 	}
 	if r, _ := s.Heartbeat(w, api.Heartbeat{JobID: id, Attempt: j.Attempt}, time.Minute); !r.CancelJob {
@@ -236,3 +236,16 @@ func TestBuildSpecLLM(t *testing.T) {
 type fakeForm map[string]string
 
 func (f fakeForm) FormValue(k string) string { return f[k] }
+
+func TestJobIDsNotReused(t *testing.T) {
+	s := newStore(t)
+	a, _ := s.CreateJob(&Job{Name: "a"})
+	b, _ := s.CreateJob(&Job{Name: "b"})
+	if err := s.DeleteJob(b); err != nil {
+		t.Fatal(err)
+	}
+	c, err := s.CreateJob(&Job{Name: "c"})
+	if err != nil || c <= b || a >= b {
+		t.Fatalf("ids a=%d b=%d c=%d err %v: the deleted newest id was reused", a, b, c, err)
+	}
+}

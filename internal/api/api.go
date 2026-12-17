@@ -138,3 +138,36 @@ func ValidImage(s string) bool {
 	}
 	return true
 }
+
+// JobRequest submits a job over the client API (POST /api/v1/jobs). Send it
+// as JSON, or as the "job" field of a multipart form whose "files" parts
+// become the job's /in files.
+type JobRequest struct {
+	Name     string            `json:"name"`
+	Priority int               `json:"priority"`         // higher runs first
+	Spec     JobSpec           `json:"spec"`             // Image is required; TimeoutSec 0 = 6 hours
+	Params   map[string]string `json:"params,omitempty"` // shown on the job page
+}
+
+// JobInfo is a job as the client API reports it.
+type JobInfo struct {
+	ID          int64      `json:"id"`
+	Name        string     `json:"name"`
+	Status      string     `json:"status"`
+	Priority    int        `json:"priority"`
+	Attempt     int        `json:"attempt"`
+	Preemptions int        `json:"preemptions"`
+	Worker      string     `json:"worker,omitempty"`
+	Created     int64      `json:"created"`            // unix seconds
+	Started     int64      `json:"started,omitempty"`  // of the current attempt
+	Finished    int64      `json:"finished,omitempty"` //
+	ExitCode    *int       `json:"exit_code,omitempty"`
+	Message     string     `json:"message,omitempty"`
+	Outputs     []FileInfo `json:"outputs,omitempty"` // once finished
+}
+
+// FileInfo is one result file, relative to /out.
+type FileInfo struct {
+	Path string `json:"path"`
+	Size int64  `json:"size"`
+}
