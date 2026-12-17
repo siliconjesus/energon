@@ -12,7 +12,7 @@ Status keys: `[ ]` to do, `[~]` in progress, `[!]` blocked, `[?]` idea (not comm
 
 ## Next
 - [x] Client API for programs (alphatrion first): client tokens with an image allowlist; submit (JSON or multipart with /in files), list, status with outputs, output files, log, cancel, delete; `energon-hub client add|token|rm|list`; unit tests + e2e on perceptor (alpine batch job, force_idle worker) (2026-12-13)
-- [ ] Keycloak (RHBK) in the lab, federated to IdM (homelab-infra; before AAP); then point the hub at it
+- [!] Keycloak (RHBK) in the lab, federated to IdM, then point the hub at it: playbook and hub settings written 2026-12-15 (homelab-infra keycloak.yml, ADR 0024; ansible-workstation energon_oidc_* vars); blocked on the registry.redhat.io service account (homelab-infra TODO → "Keycloak + energon single sign-on")
   - [ ] Family IdM accounts: homelab-infra idm-users.yml from inventory/idm-users.csv
   - [ ] Check whether Keycloak can change an expired IdM password at first login (else users set it in the IdM web UI first)
   - [ ] HTTPS for the hub (IdM certificate) so session cookies are Secure
@@ -22,8 +22,9 @@ Status keys: `[ ]` to do, `[~]` in progress, `[!]` blocked, `[?]` idea (not comm
   - [ ] Install with install-worker.ps1; test idle, full-screen, lock screen, fast user switching, hold/release with a CPU job
   - [ ] **Now, before the `clean` snapshot:** turn off OneDrive sync in the VM (it's signed in with the personal Microsoft account and synced personal files, tax forms included)
   - [ ] Debloat the VM further (remove preinstalled apps, Copilot, news/weather widgets, Outlook, etc.)
-- [ ] Hub home: rootless Quadlet on laserbeak next to beacon (port 8090), later OpenShift (devastator); SSO via Keycloak, break-glass password set
-- [ ] perceptor worker as a user service, from ansible-workstation (role or tasks: binary, config from vault, unit, linger)
+- [x] Hub home: rootless Quadlet on ironhide (VM on metroplex, port 8090) since 2026-12-14, from ansible-workstation's energon role; break-glass password set. Open to the Default, primary and lab networks since 2026-12-15 (the lab also needs a UDM rule)
+- [?] Later home: OpenShift (devastator)
+- [x] perceptor worker as a user service, from ansible-workstation's energon role (binary, config, unit, linger), since 2026-12-13
 - [ ] Automate the Windows VM test (`test/windows-vm/e2e.sh`), ~5 min instead of 20+ by hand:
   - [ ] Read-only JSON API on the hub: `GET /api/v1/workers`, `GET /api/v1/jobs/{id}` (state, events) so tests stop scraping HTML fragments
   - [ ] Fast test worker.conf for the VM: min_idle 20s, active_within 5s, resume_after 15s, grace 40s, check_interval 2s
