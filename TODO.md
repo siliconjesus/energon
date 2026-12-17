@@ -9,6 +9,7 @@ Status keys: `[ ]` to do, `[~]` in progress, `[!]` blocked, `[?]` idea (not comm
 - [x] Worker (Windows): GetLastInputInfo, full-screen detection, other user at the console; Docker Desktop; logon-task installer (untested)
 - [x] Tested on perceptor: CPU job with inputs and nested outputs; pause, resume and grace requeue; LLM job on the RTX 5060 Ti (CUDA JIT cache in /cache: 34 s → 1.4 s); SDXL-turbo images (0.5 s each once loaded)
 - [x] Single sign-on (OIDC, Keycloak): energon-users / energon-admins, job owners, admin-only worker controls, break-glass password; tested with test/oidc/run.sh (2026-12-08)
+- [x] Worker keeps the machine awake while a job runs (systemd-inhibit on Linux, caffeinate on macOS); with nobody logged in Linux needs the polkit rule from ansible-workstation's energon role (2026-12-17). Windows: SetThreadExecutionState still to do
 
 ## Next
 - [x] Client API for programs (alphatrion first): client tokens with an image allowlist; submit (JSON or multipart with /in files), list, status with outputs, output files, log, cancel, delete; `energon-hub client add|token|rm|list`; unit tests + e2e on perceptor (alpine batch job, force_idle worker) (2026-12-13)

@@ -243,6 +243,10 @@ func (w *Worker) runJob(ctx context.Context, l *api.Lease) {
 		}
 	}
 
+	// Keep the machine from sleeping for being idle while the job runs: an idle
+	// machine is exactly when jobs run.
+	defer holdAwake(fmt.Sprintf("energon job %d", l.JobID))()
+
 	ship := &logShipper{}
 	cmd := command(w.cfg.Runtime, w.runArgs(l, in, out)...)
 	cmd.Stdout, cmd.Stderr = ship, ship
